@@ -9,7 +9,7 @@ export class TorrentService implements OnModuleInit {
     private readonly logger = new Logger(TorrentService.name)
     private client: any//WebTorrent.Instance
     private downloadPath: string
-    private progressInterval:number
+    private progressInterval: number
 
     constructor(private configService: ConfigService) { }
 
@@ -70,6 +70,13 @@ export class TorrentService implements OnModuleInit {
                     this.logger.log(`Загрузка завершена: ${torrent.name}`);
 
                     const fileNames = torrent.files.map(file => file.name);
+
+                    // Удаляем торрент после завершения загрузки
+                    setTimeout(() => {
+                        torrent.destroy({ destroyStore: false }, () => {
+                            this.logger.log(`Торрент удален после завершения: ${torrent.name}`);
+                        });
+                    }, 5000);
 
                     if (onComplete) {
                         onComplete(torrent.name, fileNames);
