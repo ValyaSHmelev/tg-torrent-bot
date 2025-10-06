@@ -1,0 +1,12 @@
+services:
+  tg-torrent-bot:
+    build: .
+    container_name: tg-torrent-bot
+    # restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./downloads:/app/downloads
+    environment:
+      - NODE_ENV=production
+      - DOWNLOAD_PATH=/app/downloads
