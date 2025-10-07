@@ -1,12 +1,13 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
+import * as path from 'path';
 
 @Injectable()
 export class TorrentService implements OnModuleInit {
     private readonly logger = new Logger(TorrentService.name)
     private client: any//WebTorrent.Instance
-    private downloadPath: string
+    private readonly downloadPath: string = 'downloads/raw'
     private progressInterval: number
 
     constructor(private configService: ConfigService) { }
@@ -15,7 +16,6 @@ export class TorrentService implements OnModuleInit {
         const WebTorrent = ((await import('webtorrent')).default)
         this.client = new WebTorrent()
 
-        this.downloadPath = this.configService.get<string>('DOWNLOAD_PATH', 'downloads')
         this.progressInterval = this.configService.get<number>('PROGRESS_INTERVAL', 5000)
 
         // Создаем папку для загрузок, если её нет
@@ -30,7 +30,7 @@ export class TorrentService implements OnModuleInit {
     async downloadTorrent(
         torrentId: string,
         onStart?: (name: string) => void,
-        onComplete?: (name: string, files: string[]) => void,
+        onComplete?: (name: string, files: string[], filePaths: string[]) => void,
         onError?: (error: Error) => void,
         onProgress?: (progress: number, downloadSpeed: number, downloaded: number, total: number) => void,
     ): Promise<void> {
@@ -68,6 +68,7 @@ export class TorrentService implements OnModuleInit {
                     this.logger.log(`Загрузка завершена: ${torrent.name}`);
 
                     const fileNames = torrent.files.map(file => file.name);
+                    const filePaths = torrent.files.map(file => path.join(this.downloadPath, file.path));
 
                     // Удаляем торрент после завершения загрузки
                     setTimeout(() => {
@@ -77,7 +78,7 @@ export class TorrentService implements OnModuleInit {
                     }, 5000);
 
                     if (onComplete) {
-                        onComplete(torrent.name, fileNames);
+                        onComplete(torrent.name, fileNames, filePaths);
                     }
                 });
 

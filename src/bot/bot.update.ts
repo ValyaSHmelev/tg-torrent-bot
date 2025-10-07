@@ -1,11 +1,16 @@
 import { Update, Ctx, Start, Help, On, Message } from 'nestjs-telegraf'
 import { TorrentService } from 'src/torrent/torrent.service'
+import { VideoConverterService } from 'src/video-converter/video-converter.service'
 import { Context } from 'telegraf'
+import { Input } from 'telegraf'
 
 @Update()
 export class BotUpdate {
 
-    constructor(private readonly torrentService:TorrentService){}
+    constructor(
+        private readonly torrentService: TorrentService,
+        private readonly videoConverterService: VideoConverterService
+    ) {}
 
     @Start()
     async start(@Ctx() ctx: Context) {
@@ -44,13 +49,14 @@ export class BotUpdate {
                 (name) => {
                     ctx.reply(`📥 Загрузка начата: ${name}`);
                 },
-                (name, files) => {
-                    ctx.reply(
+                async (name, files, filePaths) => {
+                    await ctx.reply(
                         `✅ Загрузка завершена!\n\n` +
                         `📁 Торрент: ${name}\n` +
                         `📄 Файлов: ${files.length}\n\n` +
-                        `Файлы сохранены в папку downloads`
+                        `🔄 Начинаю обработку видео...`
                     );
+                    await this.processAndSendVideos(ctx, filePaths);
                 },
                 (error) => {
                     ctx.reply(`❌ Ошибка: ${error.message}`);
@@ -78,20 +84,66 @@ export class BotUpdate {
                 (name) => {
                     ctx.reply(`📥 Загрузка начата: ${name}`);
                 },
-                (name, files) => {
-                    ctx.reply(
+                async (name, files, filePaths) => {
+                    await ctx.reply(
                         `✅ Загрузка завершена!\n\n` +
                         `📁 Торрент: ${name}\n` +
                         `📄 Файлов: ${files.length}\n\n` +
-                        `Файлы сохранены в папку downloads`
+                        `🔄 Начинаю обработку видео...`
                     );
+                    await this.processAndSendVideos(ctx, filePaths);
                 },
                 (error) => {
                     ctx.reply(`❌ Ошибка: ${error.message}`);
                 }
             );
+
         } catch (error: any) {
             await ctx.reply(`❌ Ошибка при обработке magnet-ссылки: ${error.message}`);
+        }
+    }
+
+    private async processAndSendVideos(ctx: Context, filePaths: string[]) {
+        try {
+            // Фильтруем только видео файлы
+            const videoFiles = filePaths.filter(filePath => 
+                this.videoConverterService.isVideoFile(filePath)
+            );
+
+            if (videoFiles.length === 0) {
+                await ctx.reply('⚠️ Видео файлы не найдены в торренте');
+                return;
+            }
+
+            await ctx.reply(`🎬 Найдено видео файлов: ${videoFiles.length}`);
+
+            for (const videoFile of videoFiles) {
+                try {
+                    await ctx.reply(`🔄 Конвертирую видео...`);
+                    
+                    // Конвертируем видео в MP4
+                    const convertedPath = await this.videoConverterService.convertToMp4(
+                        videoFile,
+                        (percent) => {
+                            // Можно отправлять обновления прогресса каждые 25%
+                            if (percent % 25 === 0) {
+                                ctx.reply(`⏳ Прогресс конвертации: ${percent}%`);
+                            }
+                        }
+                    );
+
+                    await ctx.reply(`📤 Отправляю видео...`);
+
+                    // Отправляем видео в Telegram
+                    await ctx.replyWithVideo(Input.fromLocalFile(convertedPath));
+                    
+                    await ctx.reply(`✅ Видео успешно отправлено!`);
+                } catch (error: any) {
+                    await ctx.reply(`❌ Ошибка при обработке видео: ${error.message}`);
+                }
+            }
+        } catch (error: any) {
+            await ctx.reply(`❌ Ошибка при обработке видео: ${error.message}`);
         }
     }
 

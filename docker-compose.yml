@@ -9,4 +9,3 @@ services:
       - ./downloads:/app/downloads
     environment:
       - NODE_ENV=production
-      - DOWNLOAD_PATH=/app/downloads
