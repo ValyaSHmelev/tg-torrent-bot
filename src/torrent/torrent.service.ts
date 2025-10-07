@@ -1,7 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-// import WebTorrent from 'webtorrent';
-import * as path from 'path';
 import * as fs from 'fs';
 
 @Injectable()

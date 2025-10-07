@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TelegrafModule } from 'nestjs-telegraf';
 import { BotModule } from './bot/bot.module';
+import { VideoConverterModule } from './video-converter/video-converter.module';
 
 @Module({
   imports: [
@@ -14,7 +15,8 @@ import { BotModule } from './bot/bot.module';
         token: configService.getOrThrow('BOT_TOKEN')
       })
     }),
-    BotModule
+    BotModule,
+    VideoConverterModule
   ],
   controllers: [],
   providers: [],
