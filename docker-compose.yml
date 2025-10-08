@@ -1,4 +1,17 @@
 services:
+  telegram-bot-api:
+    image: aiogram/telegram-bot-api:latest
+    container_name: telegram-bot-api
+    restart: unless-stopped
+    environment:
+      - TELEGRAM_API_ID=20047865
+      - TELEGRAM_API_HASH=83134db72fec7cbaf9007e165f1ef5d9
+    command: --local
+    volumes:
+      - telegram-bot-api-data:/var/lib/telegram-bot-api
+    ports:
+      - "8081:8081"
+
   tg-torrent-bot:
     build: .
     container_name: tg-torrent-bot
@@ -9,3 +22,9 @@ services:
       - ./downloads:/app/downloads
     environment:
       - NODE_ENV=production
+      - TELEGRAM_BOT_API_URL=http://telegram-bot-api:8081
+    depends_on:
+      - telegram-bot-api
+
+volumes:
+  telegram-bot-api-data:

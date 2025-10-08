@@ -3,6 +3,8 @@ import { TorrentService } from 'src/torrent/torrent.service'
 import { VideoConverterService } from 'src/video-converter/video-converter.service'
 import { Context } from 'telegraf'
 import { Input } from 'telegraf'
+import * as fs from 'fs';
+import * as path from 'path';
 
 @Update()
 export class BotUpdate {
@@ -10,7 +12,7 @@ export class BotUpdate {
     constructor(
         private readonly torrentService: TorrentService,
         private readonly videoConverterService: VideoConverterService
-    ) {}
+    ) { }
 
     @Start()
     async start(@Ctx() ctx: Context) {
@@ -106,7 +108,7 @@ export class BotUpdate {
     private async processAndSendVideos(ctx: Context, filePaths: string[]) {
         try {
             // Фильтруем только видео файлы
-            const videoFiles = filePaths.filter(filePath => 
+            const videoFiles = filePaths.filter(filePath =>
                 this.videoConverterService.isVideoFile(filePath)
             );
 
@@ -120,7 +122,7 @@ export class BotUpdate {
             for (const videoFile of videoFiles) {
                 try {
                     await ctx.reply(`🔄 Конвертирую видео...`);
-                    
+
                     // Конвертируем видео в MP4
                     const convertedPath = await this.videoConverterService.convertToMp4(
                         videoFile,
@@ -136,7 +138,7 @@ export class BotUpdate {
 
                     // Отправляем видео в Telegram
                     await ctx.replyWithVideo(Input.fromLocalFile(convertedPath));
-                    
+
                     await ctx.reply(`✅ Видео успешно отправлено!`);
                 } catch (error: any) {
                     await ctx.reply(`❌ Ошибка при обработке видео: ${error.message}`);
