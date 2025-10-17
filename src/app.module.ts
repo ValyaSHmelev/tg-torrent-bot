@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TelegrafModule, TelegrafModuleOptions } from 'nestjs-telegraf';
 import { BotModule } from './bot/bot.module';
 import { VideoConverterModule } from './video-converter/video-converter.module';
+import { NotiticationModule } from './notitication/notitication.module';
 
 @Module({
   imports: [
@@ -28,7 +29,8 @@ import { VideoConverterModule } from './video-converter/video-converter.module';
       }
     }),
     BotModule,
-    VideoConverterModule
+    VideoConverterModule,
+    NotiticationModule
   ],
   controllers: [],
   providers: [],

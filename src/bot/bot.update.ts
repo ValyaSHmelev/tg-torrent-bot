@@ -1,17 +1,21 @@
-import { Update, Ctx, Start, Help, On, Message } from 'nestjs-telegraf'
+import { Logger } from '@nestjs/common'
+import { Update, Ctx, Start, Help, On, Message, InjectBot } from 'nestjs-telegraf'
 import { TorrentService } from 'src/torrent/torrent.service'
 import { VideoConverterService } from 'src/video-converter/video-converter.service'
-import { Context } from 'telegraf'
-import { Input } from 'telegraf'
+import { Telegraf, Context, Input } from 'telegraf'
 import * as fs from 'fs';
 import * as path from 'path';
+import { BotService } from './bot.service';
+import { formatStatusMessage } from 'src/utils/message-formatters';
 
 @Update()
 export class BotUpdate {
+    private readonly logger = new Logger(BotUpdate.name);
 
     constructor(
         private readonly torrentService: TorrentService,
-        private readonly videoConverterService: VideoConverterService
+        private readonly videoConverterService: VideoConverterService,
+        private readonly botService: BotService,
     ) { }
 
     @Start()
@@ -43,27 +47,30 @@ export class BotUpdate {
             // Получаем ссылку на файл
             const fileLink = await ctx.telegram.getFileLink(file.file_id);
 
+            console.log(fileLink);
+            
+
             await ctx.reply('⏳ Начинаю загрузку...');
 
             // Запускаем скачивание
-            await this.torrentService.downloadTorrent(
-                fileLink.href,
-                (name) => {
-                    ctx.reply(`📥 Загрузка начата: ${name}`);
-                },
-                async (name, files, filePaths) => {
-                    await ctx.reply(
-                        `✅ Загрузка завершена!\n\n` +
-                        `📁 Торрент: ${name}\n` +
-                        `📄 Файлов: ${files.length}\n\n` +
-                        `🔄 Начинаю обработку видео...`
-                    );
-                    await this.processAndSendVideos(ctx, filePaths);
-                },
-                (error) => {
-                    ctx.reply(`❌ Ошибка: ${error.message}`);
-                }
-            );
+            // await this.torrentService.downloadTorrent(
+            //     fileLink.href,
+            //     (name) => {
+            //         ctx.reply(`📥 Загрузка начата: ${name}`);
+            //     },
+            //     async (name, files, filePaths) => {
+            //         await ctx.reply(
+            //             `✅ Загрузка завершена!\n\n` +
+            //             `📁 Торрент: ${name}\n` +
+            //             `📄 Файлов: ${files.length}\n\n` +
+            //             `🔄 Начинаю обработку видео...`
+            //         );
+            //         await this.processAndSendVideos(ctx, filePaths);
+            //     },
+            //     (error) => {
+            //         ctx.reply(`❌ Ошибка: ${error.message}`);
+            //     }
+            // );
         } catch (error: any) {
             await ctx.reply(`❌ Ошибка при обработке файла: ${error.message}`);
         }
@@ -71,39 +78,67 @@ export class BotUpdate {
 
     @On('text')
     async handleText(@Ctx() ctx: Context, @Message('text') text: string) {
-        // Проверяем, что это magnet-ссылка
         if (!text.startsWith('magnet:?')) {
             await ctx.reply('❌ Отправь magnet-ссылку (начинается с magnet:?) или .torrent файл');
             return;
         }
-
         try {
-            await ctx.reply('⏳ Начинаю загрузку...');
+            const chatId = ctx.chat?.id
+            const message_id = ctx.message?.message_id;
+            const torrentId = text;
+            if (!chatId || !message_id) {
+                return;
+            }
 
-            // Запускаем скачивание
-            await this.torrentService.downloadTorrent(
-                text,
-                (name) => {
-                    ctx.reply(`📥 Загрузка начата: ${name}`);
-                },
-                async (name, files, filePaths) => {
-                    await ctx.reply(
-                        `✅ Загрузка завершена!\n\n` +
-                        `📁 Торрент: ${name}\n` +
-                        `📄 Файлов: ${files.length}\n\n` +
-                        `🔄 Начинаю обработку видео...`
-                    );
-                    await this.processAndSendVideos(ctx, filePaths);
-                },
-                (error) => {
-                    ctx.reply(`❌ Ошибка: ${error.message}`);
+            const statusMessage = await this.sendStatusMessage(ctx);
+            const res = await this.botService.downloadTorrent({
+                torrentId,
+                meta: {
+                    chatId: chatId.toString(),
+                    message_id: message_id.toString(),
+                    statusMessageId: statusMessage.message_id.toString()
                 }
-            );
-
-        } catch (error: any) {
-            await ctx.reply(`❌ Ошибка при обработке magnet-ссылки: ${error.message}`);
+            });
+            
+        } catch (error) {
+            await ctx.reply(`❌ Ошибка при обработке magnet-ссылки`);
+            this.logger.error(`Ошибка при обработке magnet-ссылки`, error);
         }
     }
+    // async handleText(@Ctx() ctx: Context, @Message('text') text: string) {
+    //     // Проверяем, что это magnet-ссылка
+    //     if (!text.startsWith('magnet:?')) {
+    //         await ctx.reply('❌ Отправь magnet-ссылку (начинается с magnet:?) или .torrent файл');
+    //         return;
+    //     }
+
+    //     try {
+    //         await ctx.reply('⏳ Начинаю загрузку...');
+
+    //         // Запускаем скачивание
+    //         await this.torrentService.downloadTorrent(
+    //             text,
+    //             (name) => {
+    //                 ctx.reply(`📥 Загрузка начата: ${name}`);
+    //             },
+    //             async (name, files, filePaths) => {
+    //                 await ctx.reply(
+    //                     `✅ Загрузка завершена!\n\n` +
+    //                     `📁 Торрент: ${name}\n` +
+    //                     `📄 Файлов: ${files.length}\n\n` +
+    //                     `🔄 Начинаю обработку видео...`
+    //                 );
+    //                 await this.processAndSendVideos(ctx, filePaths);
+    //             },
+    //             (error) => {
+    //                 ctx.reply(`❌ Ошибка: ${error.message}`);
+    //             }
+    //         );
+
+    //     } catch (error: any) {
+    //         await ctx.reply(`❌ Ошибка при обработке magnet-ссылки: ${error.message}`);
+    //     }
+    // }
 
     private async processAndSendVideos(ctx: Context, filePaths: string[]) {
         try {
@@ -147,6 +182,18 @@ export class BotUpdate {
         } catch (error: any) {
             await ctx.reply(`❌ Ошибка при обработке видео: ${error.message}`);
         }
+    }
+
+    async sendStatusMessage(ctx: Context) {
+        const statusMessage = await ctx.reply(
+            formatStatusMessage('processing', 0),
+            {
+                reply_parameters: {
+                    message_id: ctx.message?.message_id as number
+                }
+            }
+        );
+        return statusMessage;
     }
 
 }
